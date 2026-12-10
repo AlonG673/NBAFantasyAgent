@@ -2,6 +2,15 @@
 
 A local analytics and AI strategy assistant for **ESPN Fantasy Basketball (9-CAT Head-to-Head)** leagues, built to maximize weekly category wins, optimize daily 6-slot active lineups, manage smart streaming, and adapt strategy against each opponent in real time.
 
+## Key Features
+
+- **Two-Sided Weekly Matchup Simulator:** Combines live ESPN box scores with day-by-day remaining-week 6-slot projections for both you and your opponent.
+- **Exact 6-Slot Lineup Optimizer:** Optimizes `C`, `G`, `G`, `F`, `F`, `UT` daily using blended recency stats (`30% last_7 + 40% last_15 + 30% season`), opponent defensive/pace multipliers, and back-to-back (B2B) risk.
+- **Injury & Usage Boost Engine:** Pulls ESPN's NBA injury feed for expected return dates, return-day minutes ramps, IR activation alerts, and teammate usage boosts when stars are out.
+- **Split Daily & Weekly Waiver Scanner:** Separates immediate tonight streams from rest-of-week pickups, weights league-wide 9-CAT Z-scores and FG%/FT% volume risk, and protects core drafted players.
+- **What-If Simulator & Playoff Prep:** Tests 1-for-1 or 2-for-1 swaps/trades under the 6-active-slot rule and projects game counts across fantasy playoff periods.
+- **AI Strategy Coach (Gemini + Deterministic Fallback):** Answers grounded matchup questions via Google Gemini, with a deterministic analytical brief available even without an API key.
+
 ---
 
 ## 1. League Rules & Scoring Model
@@ -42,7 +51,8 @@ NBAFantasyAgent/
 │   ├── team_logo.png
 │   └── team_logo.svg
 ├── main.py                 # Terminal (CLI) full matchup summary
-└── debug_check.py          # Quick diagnostic script for inspecting ESPN player/league objects
+├── debug_check.py          # Quick diagnostic script for inspecting ESPN player/league objects
+└── Archive/                # Early exploratory prototypes and scratch scripts
 ```
 
 ---
@@ -55,9 +65,17 @@ NBAFantasyAgent/
 - Optional: a Google AI Studio `GEMINI_API_KEY` for interactive AI strategy chat (the dashboard works in deterministic analytical mode even without it)
 
 ### 1. Create a virtual environment and install dependencies
+
+**Windows (PowerShell):**
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+```
+
+**macOS / Linux:**
+```bash
+python3 -m venv .venv
+./.venv/bin/python -m pip install -r requirements.txt
 ```
 
 ### 2. Configure `.env`
@@ -79,14 +97,29 @@ GEMINI_API_KEY=your_gemini_api_key
 ## 4. Running the Application
 
 ### Option A: Web Dashboard (FastAPI + UI)
+
+**Windows (PowerShell):**
 ```powershell
 .\.venv\Scripts\python.exe -m uvicorn web_app:app --host 127.0.0.1 --port 8000
 ```
+
+**macOS / Linux:**
+```bash
+./.venv/bin/python -m uvicorn web_app:app --host 127.0.0.1 --port 8000
+```
+
 Then open `http://127.0.0.1:8000/?refresh=true` in your browser (or double-click `FantasyNBA.bat` on Windows).
 
 ### Option B: CLI Summary
+
+**Windows (PowerShell):**
 ```powershell
 .\.venv\Scripts\python.exe main.py
+```
+
+**macOS / Linux:**
+```bash
+./.venv/bin/python main.py
 ```
 
 ---

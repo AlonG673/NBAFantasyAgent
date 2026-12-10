@@ -1,0 +1,849 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Fantasy NBA 9-CAT Agent</title>
+  <link rel="icon" href="/static/team_icon.ico" />
+  <style>
+    :root {
+      --bg: #090e1a;
+      --panel: #11182c;
+      --panel-2: #18223d;
+      --panel-3: #1e2a4a;
+      --border: #263459;
+      --text: #eef2ff;
+      --muted: #94a3c8;
+      --accent: #3b82f6;
+      --green: #10b981;
+      --green-bg: rgba(16, 185, 129, 0.14);
+      --amber: #f59e0b;
+      --amber-bg: rgba(245, 158, 11, 0.14);
+      --red: #f43f5e;
+      --red-bg: rgba(244, 63, 94, 0.14);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.48;
+    }
+    .container { max-width: 1440px; margin: 0 auto; padding: 18px; }
+
+    header {
+      display: flex; flex-wrap: wrap; gap: 14px; align-items: center; justify-content: space-between;
+      background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+      padding: 14px 18px; margin-bottom: 16px;
+    }
+    .brand h1 { margin: 0; font-size: 20px; font-weight: 800; }
+    .brand .sub { font-size: 13px; color: var(--muted); margin-top: 3px; }
+
+    .controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    .btn {
+      border: 1px solid var(--border); background: var(--panel-2); color: var(--text);
+      padding: 8px 14px; border-radius: 9px; cursor: pointer; font-size: 13px; font-weight: 600;
+      transition: 0.15s;
+    }
+    .btn:hover { border-color: var(--accent); }
+    .btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .btn.refresh { background: #1d4ed8; border-color: #2563eb; color: #fff; }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+
+    .acq-pill {
+      display: flex; gap: 10px; align-items: center;
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px;
+      padding: 7px 12px; font-size: 13px;
+    }
+    .acq-pill strong { color: #fff; }
+
+    .score-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 14px; margin-bottom: 16px;
+    }
+    .card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+      padding: 16px 18px;
+    }
+    .card h2 {
+      margin: 0 0 12px 0; font-size: 15px; font-weight: 700; color: #fff;
+      display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
+    }
+    .muted { color: var(--muted); font-size: 12.5px; }
+
+    .duel-score {
+      display: flex; align-items: center; justify-content: flex-start; gap: 16px; margin: 6px 0 8px 0;
+    }
+    .duel-side { text-align: center; min-width: 52px; }
+    .duel-num { font-size: 32px; font-weight: 800; line-height: 1.05; font-variant-numeric: tabular-nums; }
+    .duel-num.win { color: #34d399; }
+    .duel-num.lose { color: #fb7185; }
+    .duel-abbrev {
+      font-size: 11px; font-weight: 700; letter-spacing: 0.8px; text-transform: uppercase;
+      color: var(--muted); margin-top: 3px;
+    }
+    .duel-sep { font-size: 20px; color: var(--muted); font-weight: 700; padding-bottom: 14px; }
+    .duel-ties { font-size: 12px; color: var(--muted); padding-bottom: 14px; }
+
+    .tag {
+      display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 600;
+      margin: 2px 2px;
+    }
+    .tag-win { background: var(--green-bg); color: #34d399; border: 1px solid rgba(52, 211, 153, 0.3); }
+    .tag-swing { background: var(--amber-bg); color: #fbbf24; border: 1px solid rgba(251, 191, 36, 0.35); }
+    .tag-loss { background: var(--red-bg); color: #fb7185; border: 1px solid rgba(251, 113, 133, 0.3); }
+    .tag-info { background: rgba(59, 130, 246, 0.16); color: #93c5fd; border: 1px solid rgba(147, 197, 253, 0.3); }
+    .tag-boost { background: rgba(249, 115, 22, 0.18); color: #fdba74; border: 1px solid rgba(251, 146, 60, 0.45); }
+
+    .alert-box {
+      background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.38);
+      color: #fde68a; border-radius: 10px; padding: 8px 12px; font-size: 12.5px; margin-top: 8px;
+    }
+
+    .main-grid {
+      display: grid; grid-template-columns: 1.18fr 0.82fr; gap: 16px; margin-bottom: 16px;
+    }
+    @media (max-width: 1080px) { .main-grid { grid-template-columns: 1fr; } }
+
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding: 9px 7px; border-bottom: 1px solid var(--border); text-align: left; }
+    th { color: var(--muted); font-weight: 600; font-size: 11.5px; }
+    th.group-hdr {
+      text-align: center; font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px;
+      background: rgba(255, 255, 255, 0.02); border-bottom: 1px solid var(--border); padding: 5px 6px;
+    }
+    td.num, th.num { text-align: center; font-variant-numeric: tabular-nums; }
+    .col-sep { border-right: 1px solid var(--border); }
+    tr.swing-row { background: rgba(245, 158, 11, 0.06); }
+    tr.swing-row td:first-child { box-shadow: inset 3px 0 0 var(--amber); }
+    tr:last-child td { border-bottom: none; }
+    .val-win { color: #fff; font-weight: 700; }
+    .val-lose { color: var(--muted); }
+    .diff-pill {
+      display: inline-block; min-width: 54px; padding: 2px 7px; border-radius: 6px;
+      font-weight: 700; font-size: 12px; text-align: center;
+    }
+    .diff-pos { background: var(--green-bg); color: #34d399; }
+    .diff-neg { background: var(--red-bg); color: #fb7185; }
+
+    .slot-badge {
+      display: inline-block; min-width: 34px; text-align: center; padding: 2px 6px;
+      border-radius: 6px; font-weight: 700; font-size: 12px;
+      background: rgba(59, 130, 246, 0.2); color: #93c5fd;
+    }
+    .slot-bn { background: rgba(148, 163, 184, 0.16); color: #cbd5e1; }
+    .slot-out { background: var(--red-bg); color: #fb7185; }
+
+    .cal-strip {
+      display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-top: 10px;
+    }
+    .cal-day {
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 9px;
+      padding: 7px 4px; text-align: center; font-size: 12px;
+    }
+    .cal-day.has-empty { border-color: rgba(245, 158, 11, 0.55); background: rgba(245, 158, 11, 0.08); }
+    .cal-day .d-cnt { font-size: 15px; font-weight: 700; margin-top: 2px; }
+
+    /* Redesigned Waiver Cards & Tabs */
+    .tab-bar { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+    .tab-btn {
+      flex: 1; min-width: 150px; padding: 9px 12px; border-radius: 10px;
+      border: 1px solid var(--border); background: var(--panel-2); color: var(--muted);
+      cursor: pointer; font-size: 13px; font-weight: 700; text-align: center; transition: 0.15s;
+    }
+    .tab-btn:hover { color: #fff; border-color: var(--accent); }
+    .tab-btn.active { background: rgba(59, 130, 246, 0.2); border-color: var(--accent); color: #fff; }
+    .tab-sub { display: block; font-size: 11px; font-weight: 400; color: var(--muted); margin-top: 2px; }
+
+    .swap-card {
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 12px;
+      padding: 12px 14px; margin-bottom: 10px;
+    }
+    .swap-header {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
+      margin-bottom: 8px;
+    }
+    .swap-grid {
+      display: grid; grid-template-columns: 1fr auto 1fr; gap: 10px; align-items: center;
+      background: rgba(9, 14, 26, 0.45); border: 1px solid var(--border); border-radius: 9px;
+      padding: 8px 10px;
+    }
+    @media (max-width: 600px) { .swap-grid { grid-template-columns: 1fr; } }
+    .swap-box .lbl { font-size: 11px; font-weight: 700; color: var(--muted); margin-bottom: 2px; }
+    .swap-box .pname { font-size: 14px; font-weight: 700; }
+    .swap-add .pname { color: #34d399; }
+    .swap-drop .pname { color: #fbbf24; }
+    .swap-arrow { font-size: 16px; color: var(--muted); text-align: center; }
+    .swap-tags { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+
+    .chat-box { display: flex; flex-direction: column; height: 430px; }
+    .chat-messages {
+      flex: 1; overflow-y: auto; padding: 10px; background: var(--panel-2);
+      border: 1px solid var(--border); border-radius: 10px; margin-bottom: 10px;
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .msg {
+      max-width: 92%; padding: 9px 12px; border-radius: 10px; font-size: 13px; white-space: pre-wrap;
+    }
+    .msg.user { align-self: flex-end; background: #1d4ed8; color: #fff; }
+    .msg.bot { align-self: flex-start; background: #0f172a; border: 1px solid var(--border); color: var(--text); width: 100%; }
+    .chat-input-row { display: flex; gap: 8px; }
+    .chat-input-row input {
+      flex: 1; background: var(--panel-2); border: 1px solid var(--border); color: var(--text);
+      border-radius: 9px; padding: 9px 12px; font-size: 13px;
+    }
+    .quick-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+    .chip {
+      font-size: 12px; padding: 4px 10px; border-radius: 999px; cursor: pointer;
+      background: var(--panel-2); border: 1px solid var(--border); color: var(--muted);
+    }
+    .chip:hover { color: #fff; border-color: var(--accent); }
+    .moves-list { max-height: 190px; overflow-y: auto; font-size: 12px; }
+    .move-row { padding: 6px 0; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; gap: 8px; }
+    .move-row:last-child { border-bottom: none; }
+    .loading-overlay { text-align: center; padding: 50px; color: var(--muted); font-size: 15px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <h1 id="headerTitle">Fantasy NBA 9-CAT Agent</h1>
+        <div class="sub" id="headerSub">Loading data from ESPN...</div>
+        <div class="sub" id="lastUpdatedLabel" style="color:#93c5fd; margin-top:3px;"></div>
+      </div>
+      <div class="controls">
+        <div class="acq-pill">
+          <span>Acquisitions:</span>
+          <span><span id="myAcqAbbrev">Me</span> <strong id="myAcq">-</strong></span>
+          <span>|</span>
+          <span><span id="oppAcqAbbrev">Opp</span> <strong id="oppAcq">-</strong></span>
+        </div>
+        <button class="btn active" id="btnCurrWeek" onclick="switchWeek('current')">Current Week</button>
+        <button class="btn" id="btnNextWeek" onclick="switchWeek('next')">Next Week (Prep)</button>
+        <button class="btn refresh" id="btnRefresh" onclick="loadDashboard(true)">Refresh from ESPN</button>
+      </div>
+    </header>
+
+    <div id="loadingBox" class="loading-overlay">Fetching rosters, opponent schedule, injuries, and Free Agents from ESPN...</div>
+
+    <div id="appContent" style="display:none;">
+      <div class="score-grid">
+        <div class="card">
+          <h2>Live Score <span class="muted" id="liveWeekLabel"></span></h2>
+          <div class="duel-score" id="liveDuel"></div>
+          <div class="muted" id="liveSub"></div>
+        </div>
+        <div class="card">
+          <h2>Projected End-of-Week <span class="muted" id="daysLeftLabel"></span></h2>
+          <div class="duel-score" id="projDuel"></div>
+          <div class="muted" id="projSub"></div>
+        </div>
+        <div class="card">
+          <h2>Weekly Strategy</h2>
+          <div id="strategyTags"></div>
+          <div id="alertsContainer"></div>
+        </div>
+      </div>
+
+      <div class="main-grid">
+        <div class="card">
+          <h2>
+            9 Categories: Live vs End-of-Week Projection
+            <span class="muted">Highlighted rows = realistic swing categories</span>
+          </h2>
+          <table>
+            <thead>
+              <tr>
+                <th rowspan="2">Category</th>
+                <th colspan="2" class="group-hdr col-sep">Live</th>
+                <th colspan="3" class="group-hdr col-sep">Week Projection</th>
+                <th rowspan="2" style="padding-left:10px;">Status</th>
+              </tr>
+              <tr>
+                <th class="num" id="thMyLive">Me</th>
+                <th class="num col-sep" id="thOppLive">Opp</th>
+                <th class="num" id="thMyProj">Me</th>
+                <th class="num">Opp</th>
+                <th class="num col-sep">Diff</th>
+              </tr>
+            </thead>
+            <tbody id="catsBody"></tbody>
+          </table>
+
+          <h2 style="margin-top:18px;">Weekly Open-Slot Map (Out of 6 Active Slots/Day)</h2>
+          <div class="muted">Amber days = open spot in your 6-slot lineup (streaming opportunity)</div>
+          <div class="cal-strip" id="calStrip"></div>
+        </div>
+
+        <div class="card">
+          <h2>Today's Optimal Lineup (C, F, F, G, G, UTIL) <span class="muted" id="todayDateLabel"></span></h2>
+          <table>
+            <thead>
+              <tr>
+                <th>Slot</th>
+                <th>Player</th>
+                <th class="num">Opp</th>
+                <th class="num">Prob</th>
+                <th class="num">Score</th>
+              </tr>
+            </thead>
+            <tbody id="todayLineupBody"></tbody>
+          </table>
+          <div id="todayExtra" style="margin-top:10px;"></div>
+        </div>
+      </div>
+
+      <div class="main-grid">
+        <div class="card">
+          <h2>Waiver Wire Recommendations <span class="muted" id="waiverMeta"></span></h2>
+          <div id="recMovesBanner" style="margin-bottom:10px; padding:8px 12px; border-radius:9px; background:rgba(59,130,246,0.12); border:1px solid rgba(59,130,246,0.3); font-size:13px;"></div>
+          <div class="tab-bar">
+            <button class="tab-btn active" id="tabDaily" onclick="switchWaiverTab('daily')">
+              Daily Stream (Tonight)
+              <span class="tab-sub" id="tabDailySub">Players playing today with immediate impact</span>
+            </button>
+            <button class="tab-btn" id="tabWeekly" onclick="switchWaiverTab('weekly')">
+              Weekly Stream (Rest of Week)
+              <span class="tab-sub" id="tabWeeklySub">Maximize games, open-slot days, and swing categories</span>
+            </button>
+          </div>
+          <div id="waiverNote"></div>
+          <div id="waiverList"></div>
+
+          <h2 style="margin-top:18px;">Opponent Moves This Week <span class="muted" id="oppMovesCount"></span></h2>
+          <div class="moves-list" id="oppMovesList"></div>
+        </div>
+
+        <div class="card">
+          <h2>
+            AI Strategy Coach
+            <span class="tag tag-info" id="llmBadge">Checking Gemini connection...</span>
+          </h2>
+          <div class="quick-chips">
+            <span class="chip" onclick="sendQuick('What is the smartest daily or weekly waiver move right now, and who should I drop?')">Best waiver move?</span>
+            <span class="chip" onclick="sendQuick('Which categories should I punt and which should I attack against my opponent?')">Attack vs. punt categories?</span>
+            <span class="chip" onclick="sendQuick('Are there any free agents currently benefiting from a teammate injury boost?')">Injury-boost targets</span>
+          </div>
+          <div class="chat-box">
+            <div class="chat-messages" id="chatMessages"></div>
+            <div class="chat-input-row">
+              <input id="chatInput" type="text" placeholder="Ask the coach (e.g. Should I add X for Y?)..." onkeydown="if(event.key==='Enter') sendChat()" />
+              <button class="btn refresh" id="btnSendChat" onclick="sendChat()">Send</button>
+            </div>
+            <div style="margin-top:8px; display:flex; gap:8px; align-items:center;" id="apiKeyRow">
+              <input id="geminiKeyInput" type="password" placeholder="Optional GEMINI_API_KEY (if not set in .env)" style="flex:1; background:var(--panel-2); border:1px solid var(--border); color:var(--text); border-radius:8px; padding:6px 10px; font-size:12px;" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="main-grid">
+        <div class="card">
+          <h2>What-If Simulator — Test Add/Drop or Trade <span class="muted">Under 6-active-slot rule</span></h2>
+          <div style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px; align-items:center;">
+            <input id="whatifAdd" list="poolPlayersList" placeholder="Player to add (e.g. Coby White)..." style="flex:1; min-width:170px; background:var(--panel-2); border:1px solid var(--border); color:var(--text); border-radius:8px; padding:8px 10px; font-size:13px;" />
+            <input id="whatifDrop" list="myPlayersList" placeholder="Player to drop/trade..." style="flex:1; min-width:170px; background:var(--panel-2); border:1px solid var(--border); color:var(--text); border-radius:8px; padding:8px 10px; font-size:13px;" />
+            <input id="whatifDrop2" list="myPlayersList" placeholder="Second drop (for 2-for-1 trade)..." style="flex:1; min-width:150px; background:var(--panel-2); border:1px solid var(--border); color:var(--text); border-radius:8px; padding:8px 10px; font-size:13px;" />
+            <button class="btn refresh" id="btnWhatIf" onclick="runWhatIf()">Run Simulation</button>
+          </div>
+          <datalist id="poolPlayersList"></datalist>
+          <datalist id="myPlayersList"></datalist>
+          <div id="whatifResult" class="muted">Select players (or click "Test in Simulator" on any waiver card) to see how your weekly score changes.</div>
+        </div>
+
+        <div class="card">
+          <h2>Fantasy Playoff Schedule Prep <span class="muted" id="playoffMeta"></span></h2>
+          <table>
+            <thead>
+              <tr>
+                <th>My Player</th>
+                <th class="num" id="poCol1">Round 1</th>
+                <th class="num" id="poCol2">Finals</th>
+                <th class="num">Total</th>
+              </tr>
+            </thead>
+            <tbody id="playoffRosterBody"></tbody>
+          </table>
+          <div id="playoffFas" class="muted" style="margin-top:10px;"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let currentData = null;
+    let currentPeriod = null;
+    let nextPeriod = null;
+    let selectedMode = 'current';
+    let waiverTab = 'daily';
+    let chatHistory = [];
+
+    function fmtStat(cat, val) {
+      if (val === null || val === undefined) return '-';
+      if (cat === 'FG%' || cat === 'FT%') return (val * 100).toFixed(1) + '%';
+      return Number(val).toFixed(1).replace(/\.0$/, '');
+    }
+
+    function fmtDiff(cat, val) {
+      if (cat === 'FG%' || cat === 'FT%') {
+        const pct = (val * 100).toFixed(1);
+        return (val >= 0 ? '+' : '') + pct + '%';
+      }
+      return (val >= 0 ? '+' : '') + Number(val).toFixed(1).replace(/\.0$/, '');
+    }
+
+    function statusTag(status, label) {
+      if (status === 'SAFE_WIN' || status === 'LEAN_WIN') return `<span class="tag tag-win">${label}</span>`;
+      if (status === 'SWING_WIN' || status === 'SWING_LOSS') return `<span class="tag tag-swing">${label}</span>`;
+      return `<span class="tag tag-loss">${label}</span>`;
+    }
+
+    function renderDuelScore(elId, scoreObj, myAbbrev, oppAbbrev, inactive = false) {
+      const w = inactive ? 0 : (scoreObj.wins ?? 0);
+      const l = inactive ? 0 : (scoreObj.losses ?? 0);
+      const t = inactive ? 0 : (scoreObj.ties ?? 0);
+      const myCls = inactive ? '' : (w > l ? 'win' : (w < l ? 'lose' : ''));
+      const oppCls = inactive ? '' : (l > w ? 'win' : (l < w ? 'lose' : ''));
+      document.getElementById(elId).innerHTML = `
+        <div class="duel-side">
+          <div class="duel-num ${myCls}">${w}</div>
+          <div class="duel-abbrev">${myAbbrev}</div>
+        </div>
+        <div class="duel-sep">-</div>
+        <div class="duel-side">
+          <div class="duel-num ${oppCls}">${l}</div>
+          <div class="duel-abbrev">${oppAbbrev}</div>
+        </div>
+        ${t > 0 ? `<div class="duel-ties">(${t} ${t === 1 ? 'tie' : 'ties'})</div>` : ''}
+      `;
+    }
+
+    function switchWeek(mode) {
+      selectedMode = mode;
+      document.getElementById('btnCurrWeek').classList.toggle('active', mode === 'current');
+      document.getElementById('btnNextWeek').classList.toggle('active', mode === 'next');
+      loadDashboard(false);
+    }
+
+    function switchWaiverTab(tab) {
+      waiverTab = tab;
+      document.getElementById('tabDaily').classList.toggle('active', tab === 'daily');
+      document.getElementById('tabWeekly').classList.toggle('active', tab === 'weekly');
+      if (currentData) renderWaiverList(currentData.waiver || {});
+    }
+
+    async function loadDashboard(forceRefresh = false) {
+      const btnRef = document.getElementById('btnRefresh');
+      btnRef.disabled = true;
+      document.getElementById('loadingBox').style.display = currentData ? 'none' : 'block';
+
+      let url = `/api/dashboard?refresh=${forceRefresh}`;
+      if (selectedMode === 'next' && nextPeriod) {
+        url += `&period=${nextPeriod}`;
+      } else if (selectedMode === 'current' && currentPeriod) {
+        url += `&period=${currentPeriod}`;
+      }
+
+      try {
+        const res = await fetch(url);
+        const data = await res.json();
+        currentData = data;
+        const sim = data.simulation;
+        if (sim.is_current_week) {
+          currentPeriod = sim.current_matchup_period;
+          nextPeriod = currentPeriod + 1;
+        } else if (!currentPeriod) {
+          currentPeriod = sim.current_matchup_period;
+          nextPeriod = currentPeriod + 1;
+        }
+        renderDashboard(data);
+      } catch (err) {
+        document.getElementById('loadingBox').innerText = 'Error loading data: ' + err;
+      } finally {
+        btnRef.disabled = false;
+      }
+    }
+
+    function renderWaiverList(w) {
+      const isDaily = waiverTab === 'daily';
+      const list = isDaily ? (w.daily_candidates || []) : (w.weekly_candidates || []);
+      const container = document.getElementById('waiverList');
+
+      if (!list.length) {
+        container.innerHTML = `<div class="muted" style="padding:12px 0;">${isDaily
+          ? 'No recommended free agents left playing today (check the "Weekly Stream" tab).'
+          : 'No relevant waiver candidates found for the rest of the week.'}</div>`;
+        return;
+      }
+
+      container.innerHTML = list.map((c, i) => {
+        const scoreBadge = isDaily
+          ? `Tonight Gain: ${c.tonight_net_gain >= 0 ? '+' : ''}${c.tonight_net_gain}`
+          : `Weekly Net Gain: ${c.net_weekly_gain >= 0 ? '+' : ''}${c.net_weekly_gain}`;
+        const badgeCls = (isDaily ? c.tonight_net_gain : c.net_weekly_gain) >= 0 ? 'tag-win' : 'tag-swing';
+        const highlights = isDaily ? (c.tonight_highlights || c.highlights || []) : (c.highlights || []);
+        const dropName = c.suggested_drop || 'Open roster spot (no drop needed)';
+        const dropMeta = c.suggested_drop ? `${c.drop_games_remaining} games left this week` : 'Roster has an open spot';
+
+        return `
+          <div class="swap-card">
+            <div class="swap-header">
+              <div>
+                <strong>#${i + 1}</strong>
+                <span class="tag tag-info">${c.pro_team} • ${c.slots.join('/')}</span>
+                ${c.playing_today ? `<span class="tag tag-win">Plays vs ${c.opp_today}</span>` : `<span class="muted">Off today</span>`}
+              </div>
+              <span class="tag ${badgeCls}">${scoreBadge}</span>
+            </div>
+
+            <div class="swap-grid">
+              <div class="swap-box swap-add">
+                <div class="lbl">Add from Waiver:</div>
+                <div class="pname">${c.name}</div>
+                <div class="muted">${c.games_remaining} games left (${c.empty_slot_games} on open-slot days)</div>
+              </div>
+              <div class="swap-arrow">→</div>
+              <div class="swap-box swap-drop">
+                <div class="lbl">Drop:</div>
+                <div class="pname">${dropName}</div>
+                <div class="muted">${dropMeta}</div>
+              </div>
+            </div>
+
+            <div class="swap-tags">
+              ${c.z_score !== undefined ? `<span class="tag tag-info">Z-Score: ${c.z_score >= 0 ? '+' : ''}${c.z_score}</span>` : ''}
+              ${c.expected_return_date ? `<span class="tag tag-swing">Est. Return: ${c.expected_return_date.slice(5)}</span>` : ''}
+              ${c.is_b2b_today && isDaily ? `<span class="tag tag-swing">⚠️ B2B Tonight</span>` : ''}
+              ${c.injury_boost_note ? `<span class="tag tag-boost">🔥 ${c.injury_boost_note}</span>` : ''}
+              ${(c.pct_notes || []).map(n => `<span class="tag ${n.startsWith('⚠️') ? 'tag-loss' : 'tag-win'}">${n}</span>`).join('')}
+              ${highlights.map(h => `<span class="tag tag-info">${h}</span>`).join('')}
+              <button class="btn" style="padding:3px 9px; font-size:11.5px; margin-left:auto;" onclick="prefillWhatIf('${c.name.replace(/'/g, "\\'")}', '${(c.suggested_drop || '').replace(/'/g, "\\'")}')">Test in Simulator</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderDashboard(data) {
+      document.getElementById('loadingBox').style.display = 'none';
+      document.getElementById('appContent').style.display = 'block';
+
+      const sim = data.simulation;
+      const my = sim.my_team;
+      const opp = sim.opponent;
+      const myAbbrev = my.team_abbrev || 'ME';
+      const oppAbbrev = opp.team_abbrev || 'OPP';
+
+      const regCnt = sim.reg_season_count || 20;
+      const totPeriods = sim.total_matchup_periods || 22;
+      const totWeeks = sim.total_fantasy_weeks || 24;
+      const poRounds = Math.max(1, totPeriods - regCnt);
+      const poWeeks = Math.max(1, totWeeks - regCnt);
+      const remReg = Math.max(0, regCnt - sim.matchup_period);
+      const seasonText = sim.matchup_period <= regCnt
+        ? `Fantasy Week ${sim.matchup_period} of ${regCnt} (${remReg} left) | Playoffs: ${poRounds} rounds (${poWeeks} extra weeks)`
+        : `Fantasy Playoffs — Round ${sim.matchup_period - regCnt} of ${poRounds} (${poWeeks} total weeks)`;
+      document.getElementById('headerTitle').innerText = `${my.team_name} vs ${opp.team_name}`;
+      document.getElementById('headerSub').innerText =
+        `${seasonText} | ${sim.week_start} to ${sim.week_end} | My Record: ${my.record} (#${my.standing ?? '-'}) | Opp: ${opp.record} (#${opp.standing ?? '-'})`;
+      document.getElementById('lastUpdatedLabel').innerText =
+        data.last_updated ? `Last ESPN sync: ${data.last_updated}` : '';
+
+      const myA = my.acquisitions || {};
+      const oppA = opp.acquisitions || {};
+      document.getElementById('myAcqAbbrev').innerText = myAbbrev;
+      document.getElementById('oppAcqAbbrev').innerText = oppAbbrev;
+      document.getElementById('myAcq').innerText =
+        myA.remaining !== null && myA.remaining !== undefined
+          ? `${myA.remaining} left (${myA.made}/${myA.limit} used)`
+          : '-';
+      document.getElementById('oppAcq').innerText =
+        oppA.remaining !== null && oppA.remaining !== undefined
+          ? `${oppA.remaining} left (${oppA.made}/${oppA.limit} used)`
+          : '-';
+
+      document.getElementById('liveWeekLabel').innerText = sim.is_current_week ? 'Active Week' : 'Upcoming Week';
+      renderDuelScore('liveDuel', sim.live_score, myAbbrev, oppAbbrev, !sim.is_current_week);
+      document.getElementById('liveSub').innerText = sim.is_current_week ? 'Current category score' : 'Matchup has not started yet';
+
+      document.getElementById('daysLeftLabel').innerText = `${sim.days_left_in_week} days left after today`;
+      renderDuelScore('projDuel', sim.projected_score, myAbbrev, oppAbbrev, false);
+      document.getElementById('projSub').innerText =
+        `Remaining active-slot games: ${myAbbrev} ${my.active_games_remaining} (${my.benched_games_remaining} benched) | ${oppAbbrev} ${opp.active_games_remaining}`;
+
+      const strat = sim.strategy_summary || {};
+      let tagsHtml = '';
+      if (strat.my_strengths?.length) tagsHtml += `<div class="muted">Your Strengths: ${strat.my_strengths.map(c => `<span class="tag tag-win">${c}</span>`).join('')}</div>`;
+      if (strat.swing_targets?.length) tagsHtml += `<div class="muted" style="margin-top:5px;">Swing Targets: ${strat.swing_targets.map(c => `<span class="tag tag-swing">${c}</span>`).join('')}</div>`;
+      if (strat.opp_strengths?.length) tagsHtml += `<div class="muted" style="margin-top:5px;">Opponent Strengths: ${strat.opp_strengths.map(c => `<span class="tag tag-loss">${c}</span>`).join('')}</div>`;
+      document.getElementById('strategyTags').innerHTML = tagsHtml;
+
+      const alerts = [...(strat.ir_alerts || []), ...(strat.defensive_alerts || [])];
+      document.getElementById('alertsContainer').innerHTML = alerts.map(a => `<div class="alert-box">${a}</div>`).join('');
+
+      document.getElementById('thMyLive').innerText = myAbbrev;
+      document.getElementById('thOppLive').innerText = oppAbbrev;
+      document.getElementById('thMyProj').innerText = myAbbrev;
+
+      document.getElementById('catsBody').innerHTML = sim.categories.map(c => {
+        const isSwing = c.status === 'SWING_WIN' || c.status === 'SWING_LOSS';
+        const liveMyWin = c.category === 'TO' ? c.my_live < c.opp_live : c.my_live > c.opp_live;
+        const projMyWin = c.proj_diff >= 0;
+        const isPct = c.category === 'FG%' || c.category === 'FT%';
+        const wpTxt = isPct && c.win_prob !== undefined ? `<div class="muted" style="font-size:11px;">Win prob: ${Math.round(c.win_prob * 100)}%${c.makes_gap !== undefined ? ` • ${c.makes_gap >= 0 ? '+' : ''}${c.makes_gap} makes` : ''}</div>` : '';
+        return `
+          <tr class="${isSwing ? 'swing-row' : ''}">
+            <td><strong>${c.category}</strong></td>
+            <td class="num ${sim.is_current_week && liveMyWin ? 'val-win' : 'val-lose'}">
+              ${fmtStat(c.category, c.my_live)}
+              ${isPct && c.my_live_detail ? `<div class="muted" style="font-size:11px;">(${c.my_live_detail})</div>` : ''}
+            </td>
+            <td class="num col-sep ${sim.is_current_week && !liveMyWin ? 'val-win' : 'val-lose'}">
+              ${fmtStat(c.category, c.opp_live)}
+              ${isPct && c.opp_live_detail ? `<div class="muted" style="font-size:11px;">(${c.opp_live_detail})</div>` : ''}
+            </td>
+            <td class="num ${projMyWin ? 'val-win' : 'val-lose'}">
+              ${fmtStat(c.category, c.my_proj_final)}
+              ${isPct && c.my_proj_detail ? `<div class="muted" style="font-size:11px;">(${c.my_proj_detail})</div>` : ''}
+            </td>
+            <td class="num ${!projMyWin ? 'val-win' : 'val-lose'}">
+              ${fmtStat(c.category, c.opp_proj_final)}
+              ${isPct && c.opp_proj_detail ? `<div class="muted" style="font-size:11px;">(${c.opp_proj_detail})</div>` : ''}
+            </td>
+            <td class="num col-sep"><span class="diff-pill ${projMyWin ? 'diff-pos' : 'diff-neg'}">${fmtDiff(c.category, c.proj_diff)}</span></td>
+            <td style="padding-left:10px;">${statusTag(c.status, c.status_label)}${wpTxt}</td>
+          </tr>
+        `;
+      }).join('');
+
+      document.getElementById('calStrip').innerHTML = (sim.my_schedule_calendar || []).map(d => `
+        <div class="cal-day ${d.empty_slots > 0 ? 'has-empty' : ''}">
+          <div class="muted">${d.weekday} ${d.date.slice(5)}</div>
+          <div class="d-cnt">${d.active_count}/6</div>
+          <div class="muted">${d.empty_slots > 0 ? `${d.empty_slots} open` : `Full (+${d.benched_count} BN)`}</div>
+        </div>
+      `).join('');
+
+      const tl = sim.today_lineup || {};
+      document.getElementById('todayDateLabel').innerText = sim.slate_date;
+      const starters = tl.starters || [];
+      document.getElementById('todayLineupBody').innerHTML = starters.length
+        ? starters.map(s => `
+          <tr>
+            <td><span class="slot-badge">${s.slot}</span></td>
+            <td>
+              <strong>${s.name}</strong> <span class="muted">(${s.pro_team})</span>
+              ${s.is_b2b ? `<span class="tag tag-swing">B2B</span>` : ''}
+              ${s.injury_boost_note ? `<div><span class="tag tag-boost">🔥 ${s.injury_boost_note}</span></div>` : ''}
+            </td>
+            <td class="num">${s.opp}</td>
+            <td class="num">${Math.round((s.play_prob || 0) * 100)}%</td>
+            <td class="num">${s.expected_score.toFixed(1)}</td>
+          </tr>`).join('')
+        : '<tr><td colspan="5" class="muted">No players on your roster have games on this date.</td></tr>';
+
+      let extraHtml = '';
+      if (tl.benched_playing?.length) {
+        extraHtml += `<div class="muted" style="margin-bottom:4px;"><strong>Benched (playing today):</strong> ${tl.benched_playing.map(p => `<span class="slot-badge slot-bn">${p.name} (${p.opp})</span>`).join(' ')}</div>`;
+      }
+      if (tl.out_playing?.length) {
+        extraHtml += `<div class="muted" style="margin-bottom:4px;"><strong>OUT today:</strong> ${tl.out_playing.map(p => `<span class="slot-badge slot-out">${p.name}${p.expected_return_date ? ` (Ret: ${p.expected_return_date.slice(5)})` : ''}</span>`).join(' ')}</div>`;
+      }
+      if (tl.ir_players?.length) {
+        extraHtml += `<div class="muted"><strong>On IR:</strong> ${tl.ir_players.map(p => `${p.name} (${p.injury_status}${p.expected_return_date ? `, Ret: ${p.expected_return_date.slice(5)}` : ''})`).join(', ')}</div>`;
+      }
+      document.getElementById('todayExtra').innerHTML = extraHtml;
+
+      const w = data.waiver || {};
+      const recCnt = w.recommended_moves_today ?? 0;
+      const recCls = recCnt > 0 ? 'tag-win' : 'tag-swing';
+      document.getElementById('recMovesBanner').innerHTML =
+        `<strong>Recommended moves today:</strong> <span class="tag ${recCls}" style="font-size:13px;">${recCnt}</span>` +
+        (w.recommended_moves_reason ? ` <span class="muted">(${w.recommended_moves_reason})</span>` : '');
+      document.getElementById('waiverMeta').innerText = `Focus Date: ${w.focus_day || sim.slate_date} | Open Slots This Week: ${w.total_empty_slots_week ?? 0}`;
+      document.getElementById('tabDailySub').innerText = `Games on ${w.focus_day || sim.slate_date} (${w.empty_slots_today ?? 0} open slots)`;
+      document.getElementById('waiverNote').innerHTML = w.reason ? `<div class="alert-box" style="margin-bottom:10px;">${w.reason}</div>` : '';
+
+      // Default to weekly tab if daily is empty (e.g. late at night after games tipped off)
+      if (waiverTab === 'daily' && !(w.daily_candidates || []).length && (w.weekly_candidates || []).length) {
+        waiverTab = 'weekly';
+        document.getElementById('tabDaily').classList.remove('active');
+        document.getElementById('tabWeekly').classList.add('active');
+      }
+      renderWaiverList(w);
+
+      const oppMoves = opp.recent_moves || [];
+      document.getElementById('oppMovesCount').innerText = `${oppMoves.length} moves this week`;
+      document.getElementById('oppMovesList').innerHTML = oppMoves.length
+        ? oppMoves.map(m => `
+          <div class="move-row">
+            <span><strong>${m.action}</strong> — ${m.player_name}</span>
+            <span class="muted">${m.slate_date}</span>
+          </div>`).join('')
+        : '<div class="muted">Opponent has not made any moves this week.</div>';
+
+      const llmBadge = document.getElementById('llmBadge');
+      if (data.gemini_configured) {
+        llmBadge.innerText = 'Gemini Connected';
+        llmBadge.className = 'tag tag-win';
+        document.getElementById('apiKeyRow').style.display = 'none';
+      } else {
+        llmBadge.innerText = 'Analytical Mode (Add GEMINI_API_KEY)';
+        llmBadge.className = 'tag tag-swing';
+        document.getElementById('apiKeyRow').style.display = 'flex';
+      }
+
+      if (chatHistory.length === 0 && data.brief) {
+        chatHistory.push({ role: 'bot', text: data.brief });
+        renderChat();
+      }
+
+      // Populate What-If datalists & Playoff schedule table
+      document.getElementById('myPlayersList').innerHTML = (data.my_roster_names || []).map(n => `<option value="${escapeHtml(n)}">`).join('');
+      document.getElementById('poolPlayersList').innerHTML = (data.pool_player_names || []).map(n => `<option value="${escapeHtml(n)}">`).join('');
+
+      const po = data.playoffs || {};
+      const poPeriods = po.periods || [];
+      if (poPeriods.length >= 2) {
+        document.getElementById('playoffMeta').innerText =
+          `Periods ${poPeriods[0].period}–${poPeriods[1].period} (${poPeriods[0].start} to ${poPeriods[1].end})`;
+        document.getElementById('poCol1').innerText = `Round ${poPeriods[0].period}`;
+        document.getElementById('poCol2').innerText = `Round ${poPeriods[1].period}`;
+        const p1Key = `p${poPeriods[0].period}`;
+        const p2Key = `p${poPeriods[1].period}`;
+        document.getElementById('playoffRosterBody').innerHTML = (po.my_roster || []).slice(0, 12).map(r => `
+          <tr>
+            <td><strong>${r.name}</strong> <span class="muted">(${r.pro_team})</span></td>
+            <td class="num">${r.counts[p1Key] ?? 0}</td>
+            <td class="num">${r.counts[p2Key] ?? 0}</td>
+            <td class="num"><strong>${r.total}</strong></td>
+          </tr>`).join('');
+        const topFas = po.top_free_agents || [];
+        document.getElementById('playoffFas').innerHTML = topFas.length
+          ? `<strong>Free Agents with Strong Playoff Schedules:</strong> ` + topFas.slice(0, 5).map(f => `<span class="tag tag-info">${f.name} (${f.pro_team}: ${f.total} gms)</span>`).join(' ')
+          : '';
+      }
+    }
+
+    function prefillWhatIf(addName, dropName) {
+      document.getElementById('whatifAdd').value = addName || '';
+      document.getElementById('whatifDrop').value = dropName || '';
+      document.getElementById('whatifDrop2').value = '';
+      runWhatIf();
+      document.getElementById('whatifResult').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+
+    async function runWhatIf() {
+      const addVal = document.getElementById('whatifAdd').value.trim();
+      const drop1 = document.getElementById('whatifDrop').value.trim();
+      const drop2 = document.getElementById('whatifDrop2').value.trim();
+      const box = document.getElementById('whatifResult');
+      if (!addVal && !drop1) {
+        box.innerHTML = '<span style="color:#fbbf24;">Enter at least one player to add or drop.</span>';
+        return;
+      }
+      const btn = document.getElementById('btnWhatIf');
+      btn.disabled = true;
+      box.innerText = 'Recalculating 6-slot weekly simulation...';
+
+      try {
+        const res = await fetch('/api/whatif', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            add_names: addVal ? [addVal] : [],
+            drop_names: [drop1, drop2].filter(Boolean),
+            period: currentData?.simulation?.matchup_period || null,
+          }),
+        });
+        const out = await res.json();
+        if (!out.ok) {
+          box.innerHTML = `<span style="color:#fb7185;">${out.error || 'Simulation error'}</span>`;
+          return;
+        }
+        const b = out.before_score;
+        const a = out.after_score;
+        const dCls = out.net_wins_delta > 0 ? 'tag-win' : (out.net_wins_delta < 0 ? 'tag-loss' : 'tag-swing');
+        const flips = out.category_deltas.filter(c => c.flip !== 'UNCHANGED');
+        const flipHtml = flips.length
+          ? flips.map(c => `<span class="tag ${c.flip === 'WIN_GAINED' ? 'tag-win' : 'tag-loss'}">${c.category}: ${c.flip === 'WIN_GAINED' ? 'Flips to WIN!' : 'Flips to LOSS'}</span>`).join(' ')
+          : '<span class="muted">No category score flips (active games: ' + out.before_active_games + ' → ' + out.after_active_games + ')</span>';
+
+        box.innerHTML = `
+          <div style="margin-bottom:8px;">
+            <strong>Before:</strong> ${b.wins}-${b.losses}-${b.ties} &nbsp;→&nbsp;
+            <strong>After:</strong> ${a.wins}-${a.losses}-${a.ties}
+            <span class="tag ${dCls}">Net delta: ${out.net_wins_delta >= 0 ? '+' : ''}${out.net_wins_delta} cats</span>
+          </div>
+          <div style="margin-bottom:8px;">${flipHtml}</div>
+          <div style="display:flex; flex-wrap:wrap; gap:6px;">
+            ${out.category_deltas.map(c => `<span class="tag tag-info">${c.category}: ${fmtDiff(c.category, c.change)}</span>`).join('')}
+          </div>
+        `;
+      } catch (err) {
+        box.innerHTML = `<span style="color:#fb7185;">Error: ${err}</span>`;
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function renderChat() {
+      const box = document.getElementById('chatMessages');
+      box.innerHTML = chatHistory.map(m => `<div class="msg ${m.role === 'user' ? 'user' : 'bot'}">${escapeHtml(m.text)}</div>`).join('');
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function sendQuick(txt) {
+      document.getElementById('chatInput').value = txt;
+      sendChat();
+    }
+
+    async function sendChat() {
+      const input = document.getElementById('chatInput');
+      const msg = input.value.trim();
+      if (!msg) return;
+      input.value = '';
+      chatHistory.push({ role: 'user', text: msg });
+      renderChat();
+
+      const btn = document.getElementById('btnSendChat');
+      btn.disabled = true;
+      const apiKey = document.getElementById('geminiKeyInput').value.trim() || null;
+
+      try {
+        const res = await fetch('/api/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            message: msg,
+            history: chatHistory.slice(0, -1),
+            period: currentData?.simulation?.matchup_period || null,
+            api_key: apiKey,
+          }),
+        });
+        const out = await res.json();
+        chatHistory.push({ role: 'bot', text: out.reply || 'No response received.' });
+        renderChat();
+      } catch (err) {
+        chatHistory.push({ role: 'bot', text: 'Error sending message: ' + err });
+        renderChat();
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    const urlParams = new URLSearchParams(window.location.search);
+    const initRefresh = urlParams.get('refresh') === 'true' || urlParams.get('refresh') === '1';
+    if (initRefresh) {
+      window.history.replaceState({}, document.title, window.location.pathname);
+    }
+    loadDashboard(initRefresh);
+  </script>
+</body>
+</html>
